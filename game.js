@@ -4,6 +4,9 @@ const mapCanvas = document.getElementById("map");
 const mctx = mapCanvas.getContext("2d");
 
 const WORLD = { w: 2400, h: 1800 };
+const ISO_X = 0.62;
+const ISO_Y = 0.34;
+const ISO_Z = 0.86;
 let dpr = 1;
 let running = false;
 let lastTime = 0;
@@ -19,7 +22,7 @@ const player = {
   shootCooldown: 0, invincible: 0
 };
 
-const camera = { x: 0, y: 0 };
+const camera = { x: player.x, y: player.y };
 
 const roads = [
   { x: 0, y: 980, w: WORLD.w, h: 72, name: "Quay Street" },
@@ -35,18 +38,18 @@ const roads = [
 
 const river = { x: 0, y: 1160, w: 2400, h: 240 };
 const buildings = [
-  { x: 580, y: 820, w: 190, h: 105, name: "Post Office", color:"#d6c5a5" },
-  { x: 910, y: 650, w: 150, h: 80, name: "Rockhampton Club", color:"#ad9a77" },
-  { x: 1205, y: 650, w: 180, h: 85, name: "Customs House", color:"#c5b786" },
-  { x: 1535, y: 820, w: 175, h: 130, name: "Arena", color:"#999989" },
-  { x: 1840, y: 650, w: 190, h: 100, name: "Botanic Gallery", color:"#b6b095" },
-  { x: 580, y: 1060, w: 200, h: 85, name: "Riverside Hotel", color:"#a88d68" },
-  { x: 900, y: 1060, w: 150, h: 88, name: "Quay Wharf", color:"#867864" },
-  { x: 1195, y: 1060, w: 235, h: 82, name: "CBD Centre", color:"#aeb0a3" },
-  { x: 1510, y: 1060, w: 210, h: 82, name: "City Markets", color:"#c59c73" },
-  { x: 2150, y: 820, w: 170, h: 115, name: "East Garage", color:"#9a9a8a" },
-  { x: 2160, y: 1340, w: 150, h: 110, name: "Rail Depot", color:"#826d54" },
-  { x: 120, y: 1360, w: 260, h: 170, name: "Archer Park", color:"#a7a184" },
+  { x: 580, y: 820, w: 190, h: 105, z: 58, name: "Post Office", color:"#d6c5a5" },
+  { x: 910, y: 650, w: 150, h: 80, z: 78, name: "Rockhampton Club", color:"#ad9a77" },
+  { x: 1205, y: 650, w: 180, h: 85, z: 92, name: "Customs House", color:"#c5b786" },
+  { x: 1535, y: 820, w: 175, h: 130, z: 45, name: "Arena", color:"#999989" },
+  { x: 1840, y: 650, w: 190, h: 100, z: 52, name: "Botanic Gallery", color:"#b6b095" },
+  { x: 580, y: 1060, w: 200, h: 85, z: 64, name: "Riverside Hotel", color:"#a88d68" },
+  { x: 900, y: 1060, w: 150, h: 88, z: 38, name: "Quay Wharf", color:"#867864" },
+  { x: 1195, y: 1060, w: 235, h: 82, z: 110, name: "CBD Centre", color:"#aeb0a3" },
+  { x: 1510, y: 1060, w: 210, h: 82, z: 56, name: "City Markets", color:"#c59c73" },
+  { x: 2150, y: 820, w: 170, h: 115, z: 42, name: "East Garage", color:"#9a9a8a" },
+  { x: 2160, y: 1340, w: 150, h: 110, z: 54, name: "Rail Depot", color:"#826d54" },
+  { x: 120, y: 1360, w: 260, h: 170, z: 24, name: "Archer Park", color:"#a7a184" },
 ];
 
 const trees = [];
@@ -89,8 +92,6 @@ for (let i = 0; i < 12; i++) {
 
 let wanted = 0;
 let wantedDecay = 0;
-let missionStage = 0;
-let missionTarget = { x: 2150, y: 1460 };
 
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -200,34 +201,13 @@ function update(dt) {
     }
   }
 
-  if (missionStage === 0) {
-    missionStage = 1;
-  }
-  if (missionStage === 1 && player.inCar) {
-    missionStage = 2;
-    missionTarget = { x: 2150, y: 1460 };
-    document.getElementById("missionTitle").textContent = "Park It";
-    document.getElementById("missionText").textContent = "Take the vehicle to the East Garage.";
-  }
-  if (missionStage === 2 && player.inCar) {
-    if (Math.hypot(player.inCar.x-missionTarget.x,player.inCar.y-missionTarget.y)<130) {
-      missionStage = 3;
-      player.money += 1500;
-      player.inCar = null;
-      showToast("MISSION COMPLETE  •  + $1,500");
-      document.querySelector(".mission").classList.add("hidden");
-    }
-  }
-
   if (wanted > 0) {
     wantedDecay += dt;
     if (wantedDecay > 12) { wanted = Math.max(0,wanted-1); wantedDecay=0; }
   }
 
-  camera.x += (player.x - innerWidth/2 - camera.x) * Math.min(1,dt*6);
-  camera.y += (player.y - innerHeight/2 - camera.y) * Math.min(1,dt*6);
-  camera.x = Math.max(0,Math.min(WORLD.w-innerWidth,camera.x));
-  camera.y = Math.max(0,Math.min(WORLD.h-innerHeight,camera.y));
+  camera.x += (player.x - camera.x) * Math.min(1,dt*6);
+  camera.y += (player.y - camera.y) * Math.min(1,dt*6);
 
   updateHUD();
   updatePrompt();
@@ -262,7 +242,15 @@ function shoot() {
   if (player.inCar) {
     angle = player.inCar.angle;
   } else {
-    angle = mouse.down ? Math.atan2(mouse.y-innerHeight/2,mouse.x-innerWidth/2) : player.angle;
+    if (mouse.down) {
+      const sx = mouse.x-innerWidth/2;
+      const sy = mouse.y-innerHeight*.49;
+      const dx = sx/(2*ISO_X) + sy/(2*ISO_Y);
+      const dy = -sx/(2*ISO_X) + sy/(2*ISO_Y);
+      angle = Math.atan2(dy,dx);
+    } else {
+      angle = player.angle;
+    }
   }
   bullets.push({ x:sx+Math.cos(angle)*24, y:sy+Math.sin(angle)*24, vx:Math.cos(angle)*760, vy:Math.sin(angle)*760, life:1.2 });
 
@@ -292,23 +280,15 @@ function enterExit() {
     }
   }
 
-  function reloadWeapon() {
-    if (player.mag >= 12 || player.ammo <= 0) return;
-    const needed = 12 - player.mag;
-    const loaded = Math.min(needed, player.ammo);
-    player.mag += loaded;
-    player.ammo -= loaded;
-    showToast("Reloaded");
-  }
 }
 
-function restartMission() {
-  missionStage=0;
-  missionTarget={x:2150,y:1460};
-  document.querySelector(".mission").classList.remove("hidden");
-  document.getElementById("missionTitle").textContent="Riverfront Run";
-  document.getElementById("missionText").textContent="Steal a vehicle and reach the marked garage.";
-  showToast("JOB RESTARTED");
+function reloadWeapon() {
+  if (player.mag >= 12 || player.ammo <= 0) return;
+  const needed = 12 - player.mag;
+  const loaded = Math.min(needed, player.ammo);
+  player.mag += loaded;
+  player.ammo -= loaded;
+  showToast("Reloaded");
 }
 
 function updateHUD() {
@@ -344,201 +324,244 @@ function showToast(text) {
   toastTimer=setTimeout(()=>toast.classList.remove("visible"),2200);
 }
 
+function project(x,y,z=0) {
+  return {
+    x: innerWidth/2 + ((x-camera.x)-(y-camera.y))*ISO_X,
+    y: innerHeight*.49 + ((x-camera.x)+(y-camera.y))*ISO_Y - z*ISO_Z
+  };
+}
+
+function polygon(points,fill,stroke=null,lineWidth=1) {
+  if (!points.length) return;
+  ctx.beginPath();
+  ctx.moveTo(points[0].x,points[0].y);
+  for(let i=1;i<points.length;i++) ctx.lineTo(points[i].x,points[i].y);
+  ctx.closePath();
+  ctx.fillStyle=fill;
+  ctx.fill();
+  if(stroke) {ctx.strokeStyle=stroke;ctx.lineWidth=lineWidth;ctx.stroke();}
+}
+
+function projectedRect(x,y,w,h,fill) {
+  polygon([project(x,y),project(x+w,y),project(x+w,y+h),project(x,y+h)],fill);
+}
+
+function worldPoint(x,y,angle,forward,side) {
+  return {
+    x:x+Math.cos(angle)*forward-Math.sin(angle)*side,
+    y:y+Math.sin(angle)*forward+Math.cos(angle)*side
+  };
+}
+
 function draw() {
   ctx.clearRect(0,0,innerWidth,innerHeight);
-  ctx.save();
-  ctx.translate(-camera.x,-camera.y);
-
+  const sky=ctx.createLinearGradient(0,0,0,innerHeight);
+  sky.addColorStop(0,"#a9c7c1");
+  sky.addColorStop(.52,"#d4d0ad");
+  sky.addColorStop(1,"#718052");
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,innerWidth,innerHeight);
   drawGround();
   drawRiver();
   drawRoads();
   drawLandmarks();
+  drawTrees();
   drawCollectibles();
   drawCars();
   drawNPCs();
   drawBullets();
   drawPlayer();
-  if (missionStage===1 || missionStage===2) drawMissionMarker();
-
-  ctx.restore();
   drawMinimap();
 }
 
 function drawGround() {
-  ctx.fillStyle="#718052";
-  ctx.fillRect(0,0,WORLD.w,WORLD.h);
-
-  ctx.fillStyle="#87955f";
-  ctx.fillRect(1900,1360,500,440);
-  ctx.fillStyle="#9a8758";
-  ctx.fillRect(80,1480,380,230);
-
-  ctx.strokeStyle="rgba(55,72,42,.18)";
-  ctx.lineWidth=2;
-  for(let x=0;x<WORLD.w;x+=80) {
-    ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,WORLD.h);ctx.stroke();
-  }
-
-  for (const t of trees) {
-    ctx.fillStyle="rgba(35,65,35,.35)";
-    ctx.beginPath();ctx.arc(t.x+5,t.y+7,t.r*.8,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle="#3f683d";
-    ctx.beginPath();ctx.arc(t.x,t.y,t.r,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle="#5d8249";
-    ctx.beginPath();ctx.arc(t.x-t.r*.25,t.y-t.r*.2,t.r*.65,0,Math.PI*2);ctx.fill();
+  polygon([
+    project(0,0),project(WORLD.w,0),project(WORLD.w,WORLD.h),project(0,WORLD.h)
+  ],"#718052");
+  projectedRect(1900,1360,500,440,"#87955f");
+  projectedRect(80,1480,380,230,"#9a8758");
+  for(let x=0;x<WORLD.w;x+=240) {
+    const a=project(x,0),b=project(x,WORLD.h);
+    ctx.strokeStyle="rgba(55,72,42,.16)";
+    ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
   }
 }
 
 function drawRiver() {
-  ctx.fillStyle="#486d62";
-  ctx.fillRect(river.x,river.y,river.w,river.h);
-  ctx.fillStyle="#6e8f78";
-  ctx.fillRect(0,1155,2400,8);
-  ctx.fillRect(0,1392,2400,8);
-
-  ctx.fillStyle="rgba(210,225,210,.12)";
-  ctx.lineWidth=3;
-  for(let y=1180;y<1390;y+=24) {
+  projectedRect(river.x,river.y,river.w,river.h,"#486d62");
+  polygon([project(0,1155),project(WORLD.w,1155),project(WORLD.w,1163),project(0,1163)],"#91a27a");
+  polygon([project(0,1392),project(WORLD.w,1392),project(WORLD.w,1400),project(0,1400)],"#91a27a");
+  for(let y=1180;y<1390;y+=28) {
     ctx.beginPath();
-    for(let x=0;x<2400;x+=20) {
-      const yy=y+Math.sin(x*.02+y)*4;
-      x===0?ctx.moveTo(x,yy):ctx.lineTo(x,yy);
+    for(let x=0;x<=WORLD.w;x+=40) {
+      const p=project(x,y+Math.sin(x*.02+y)*4);
+      x===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y);
     }
-    ctx.stroke();
+    ctx.strokeStyle="rgba(210,225,210,.16)";
+    ctx.lineWidth=2;ctx.stroke();
   }
-  ctx.fillStyle="#d0bf72";
-  ctx.fillRect(1080,1148,180,252);
-  ctx.fillStyle="#4c4b43";
-  ctx.fillRect(1090,1158,160,232);
-  ctx.fillStyle="#9b9a83";
-  ctx.fillRect(1120,1158,100,232);
-
-  ctx.fillStyle="#ead8a4";
-  ctx.font="700 16px Arial";
-  ctx.fillText("FITZROY RIVER",1560,1245);
+  projectedRect(1080,1148,180,252,"#d0bf72");
+  projectedRect(1090,1158,160,232,"#4c4b43");
+  projectedRect(1120,1158,100,232,"#9b9a83");
+  const label=project(1560,1245,3);
+  ctx.fillStyle="#ead8a4";ctx.font="700 14px Arial";
+  ctx.fillText("FITZROY RIVER",label.x,label.y);
 }
 
 function drawRoads() {
-  for (const r of roads) {
-    ctx.fillStyle="#9a9a91";
-    ctx.fillRect(r.x,r.y,r.w,r.h);
-    ctx.fillStyle="#b8b5a7";
-    ctx.fillRect(r.x,r.y+4,r.w,r.h-8);
-    ctx.strokeStyle="rgba(255,255,220,.55)";
-    ctx.lineWidth=3;
-    ctx.setLineDash([18,16]);
-    if (r.w>r.h) {ctx.beginPath();ctx.moveTo(r.x,r.y+r.h/2);ctx.lineTo(r.x+r.w,r.y+r.h/2);ctx.stroke();}
-    else {ctx.beginPath();ctx.moveTo(r.x+r.w/2,r.y);ctx.lineTo(r.x+r.w/2,r.y+r.h);ctx.stroke();}
+  for(const r of roads) {
+    projectedRect(r.x,r.y,r.w,r.h,"#8d8e86");
+    const inset=Math.min(5,r.h/8,r.w/8);
+    projectedRect(r.x+inset,r.y+inset,r.w-inset*2,r.h-inset*2,"#b8b5a7");
+    ctx.setLineDash([12,10]);
+    ctx.strokeStyle="rgba(255,255,220,.7)";ctx.lineWidth=2;
+    const a=r.w>r.h?project(r.x,r.y+r.h/2):project(r.x+r.w/2,r.y);
+    const b=r.w>r.h?project(r.x+r.w,r.y+r.h/2):project(r.x+r.w/2,r.y+r.h);
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
     ctx.setLineDash([]);
   }
 }
 
-function drawLandmarks() {
-  ctx.fillStyle="#b8ad8e";
-  ctx.fillRect(1860,300,430,300);
-  ctx.fillStyle="#d6c8a3";
-  ctx.fillRect(1900,340,350,220);
-  ctx.fillStyle="#6b7754";
-  ctx.beginPath();ctx.arc(2075,450,85,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#d8e3b3";
-  ctx.font="900 18px Arial";
-  ctx.fillText("ROCKHAMPTON",1975,330);
-  ctx.fillText("BOTANIC GARDENS",1945,575);
+function drawBuildingWindow(start,end,t,z,width=9,height=11) {
+  const wx=start.x+(end.x-start.x)*t;
+  const wy=start.y+(end.y-start.y)*t;
+  polygon([
+    project(wx-width/2,wy,z),project(wx+width/2,wy,z),
+    project(wx+width/2,wy,z+height),project(wx-width/2,wy,z+height)
+  ],"#526264","#c3b991",1);
+}
 
-  ctx.fillStyle="#695d4d";
-  ctx.beginPath();ctx.moveTo(190,1480);ctx.lineTo(430,1480);ctx.lineTo(490,1710);ctx.lineTo(130,1710);ctx.closePath();ctx.fill();
-  ctx.fillStyle="#847b65";
-  ctx.beginPath();ctx.moveTo(230,1430);ctx.lineTo(390,1430);ctx.lineTo(430,1480);ctx.lineTo(190,1480);ctx.closePath();ctx.fill();
+function drawBuilding(b) {
+  const a={x:b.x,y:b.y},bb={x:b.x+b.w,y:b.y},c={x:b.x+b.w,y:b.y+b.h},d={x:b.x,y:b.y+b.h};
+  const base=[project(a.x,a.y),project(bb.x,bb.y),project(c.x,c.y),project(d.x,d.y)];
+  const roof=[project(a.x,a.y,b.z),project(bb.x,bb.y,b.z),project(c.x,c.y,b.z),project(d.x,d.y,b.z)];
+  const shadow=base.map(p=>({x:p.x+9,y:p.y+12}));
+  polygon(shadow,"rgba(25,33,26,.28)");
+  polygon([base[0],base[1],roof[1],roof[0]],"#887c69");
+  polygon([base[1],base[2],roof[2],roof[1]],"#756d5d");
+  polygon(roof,b.color,"#615f54",2);
 
-  for (const b of buildings) {
-    ctx.fillStyle="rgba(0,0,0,.25)";
-    ctx.fillRect(b.x+12,b.y+12,b.w,b.h);
-    ctx.fillStyle=b.color;
-    ctx.fillRect(b.x,b.y,b.w,b.h);
-    ctx.fillStyle="rgba(255,255,255,.18)";
-    ctx.fillRect(b.x,b.y,b.w,10);
-    ctx.fillStyle="#55584f";
-    for(let x=b.x+14;x<b.x+b.w-10;x+=34) ctx.fillRect(x,b.y+24,18,18);
-    ctx.fillStyle="#302f29";
-    ctx.font="900 12px Arial";
-    ctx.textAlign="center";
-    ctx.fillText(b.name,b.x+b.w/2,b.y+b.h/2+38);
-    ctx.textAlign="left";
+  const columns=Math.max(2,Math.floor(b.w/42));
+  const rows=Math.max(1,Math.floor(b.z/30));
+  for(let row=0;row<rows;row++) {
+    const level=12+row*24;
+    if(level+13>=b.z) break;
+    for(let i=0;i<columns;i++) {
+      drawBuildingWindow(a,bb,(i+1)/(columns+1),level);
+      drawBuildingWindow(bb,c,(i+1)/(Math.max(2,Math.floor(b.h/42))+1),level,8,11);
+    }
   }
+  const center=project(b.x+b.w/2,b.y+b.h/2,b.z+4);
+  ctx.fillStyle="#292d29";ctx.font="900 10px Arial";ctx.textAlign="center";
+  ctx.fillText(b.name,center.x,center.y);
+  ctx.textAlign="left";
+}
 
-  ctx.fillStyle="#f5d36e";
-  ctx.font="900 13px Arial";
-  ctx.fillText("ARCHER PARK",145,1540);
-  ctx.fillText("RAILWAY",145,1560);
+function drawLandmarks() {
+  projectedRect(1860,300,430,300,"#b8ad8e");
+  projectedRect(1900,340,350,220,"#d6c8a3");
+  const garden=project(2075,450,3);
+  ctx.fillStyle="#60784b";ctx.beginPath();ctx.ellipse(garden.x,garden.y,55,26,0,0,Math.PI*2);ctx.fill();
+  const title=project(2075,330,4);
+  ctx.fillStyle="#344333";ctx.font="900 13px Arial";ctx.textAlign="center";
+  ctx.fillText("ROCKHAMPTON BOTANIC GARDENS",title.x,title.y);
+  ctx.textAlign="left";
+  for(const b of buildings) drawBuilding(b);
+  const park=project(145,1540,4);
+  ctx.fillStyle="#f5d36e";ctx.font="900 12px Arial";
+  ctx.fillText("ARCHER PARK",park.x,park.y);
+}
+
+function drawTrees() {
+  for(const t of trees) {
+    const foot=project(t.x,t.y);
+    const top=project(t.x,t.y,28+t.r*.7);
+    ctx.strokeStyle="#624d36";ctx.lineWidth=Math.max(3,t.r*.28);
+    ctx.beginPath();ctx.moveTo(foot.x,foot.y);ctx.lineTo(top.x,top.y);ctx.stroke();
+    ctx.fillStyle="rgba(20,38,28,.25)";
+    ctx.beginPath();ctx.ellipse(foot.x+4,foot.y+4,t.r*.8,t.r*.42,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#315b38";
+    ctx.beginPath();ctx.arc(top.x,top.y,t.r,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#63824a";
+    ctx.beginPath();ctx.arc(top.x-t.r*.24,top.y-t.r*.25,t.r*.68,0,Math.PI*2);ctx.fill();
+  }
 }
 
 function drawCollectibles() {
-  for(const c of collectibles) {
-    if(c.collected) continue;
-    ctx.fillStyle="#ffd166";
-    ctx.beginPath();
-    ctx.moveTo(c.x,c.y-9);ctx.lineTo(c.x+7,c.y);ctx.lineTo(c.x,c.y+9);ctx.lineTo(c.x-7,c.y);ctx.closePath();
-    ctx.fill();
+  for(const item of collectibles) {
+    if(item.collected) continue;
+    const bob=Math.sin(performance.now()*.004+item.x)*4;
+    const p=project(item.x,item.y,14+bob);
+    const foot=project(item.x,item.y);
+    ctx.strokeStyle="rgba(255,209,102,.5)";ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(foot.x,foot.y);ctx.lineTo(p.x,p.y+5);ctx.stroke();
+    polygon([{x:p.x,y:p.y-7},{x:p.x+6,y:p.y},{x:p.x,y:p.y+7},{x:p.x-6,y:p.y}],"#ffd166");
+  }
+}
+
+function drawCar(car) {
+  const body=[
+    worldPoint(car.x,car.y,car.angle,22,-11),worldPoint(car.x,car.y,car.angle,22,11),
+    worldPoint(car.x,car.y,car.angle,-22,11),worldPoint(car.x,car.y,car.angle,-22,-11)
+  ];
+  const base=body.map(p=>project(p.x,p.y));
+  const top=body.map(p=>project(p.x,p.y,8));
+  polygon(base,"rgba(0,0,0,.3)");
+  polygon([base[0],base[1],top[1],top[0]],"#42433c");
+  polygon([base[1],base[2],top[2],top[1]],"#303632");
+  polygon(top,car.color,"#242b29",1);
+  const roof=[
+    worldPoint(car.x,car.y,car.angle,9,-7),worldPoint(car.x,car.y,car.angle,9,7),
+    worldPoint(car.x,car.y,car.angle,-9,7),worldPoint(car.x,car.y,car.angle,-9,-7)
+  ].map(p=>project(p.x,p.y,11));
+  polygon(roof,"#304247","#d3d5c9",1);
+  for(const forward of [-14,15]) for(const side of [-12,12]) {
+    const wheel=worldPoint(car.x,car.y,car.angle,forward,side);
+    const p=project(wheel.x,wheel.y,2);
+    ctx.fillStyle="#1d2423";ctx.beginPath();ctx.ellipse(p.x,p.y,4,2,0,0,Math.PI*2);ctx.fill();
   }
 }
 
 function drawCars() {
-  for(const car of cars) {
-    ctx.save();
-    ctx.translate(car.x,car.y);
-    ctx.rotate(car.angle);
-    ctx.fillStyle="rgba(0,0,0,.28)";
-    ctx.fillRect(-20,-11,42,26);
-    ctx.fillStyle=car.color;
-    ctx.fillRect(-22,-13,44,26);
-    ctx.fillStyle="#1d2b31";
-    ctx.fillRect(-10,-10,17,20);
-    ctx.fillStyle="#dfe8df";
-    ctx.fillRect(-18,-10,5,20);
-    ctx.fillStyle="#f1df89";
-    ctx.fillRect(19,-9,3,6);ctx.fillRect(19,3,3,6);
-    ctx.restore();
-  }
+  for(const car of cars) drawCar(car);
 }
 
 function drawNPCs() {
   for(const npc of npcs) {
-    ctx.fillStyle="rgba(0,0,0,.24)";
-    ctx.beginPath();ctx.arc(npc.x+3,npc.y+4,npc.r,0,Math.PI*2);ctx.fill();
+    const foot=project(npc.x,npc.y);
+    const head=project(npc.x,npc.y,18);
+    ctx.strokeStyle="#343b32";ctx.lineWidth=3;
+    ctx.beginPath();ctx.moveTo(foot.x,foot.y);ctx.lineTo(head.x,head.y);ctx.stroke();
     ctx.fillStyle=npc.alert>0?"#ff5d55":npc.color;
-    ctx.beginPath();ctx.arc(npc.x,npc.y,npc.r,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(head.x,head.y,5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle="#d1aa87";
+    ctx.beginPath();ctx.arc(head.x,head.y-6,3,0,Math.PI*2);ctx.fill();
   }
 }
 
 function drawBullets() {
   ctx.fillStyle="#ffe17c";
-  for(const b of bullets) {
-    ctx.beginPath();ctx.arc(b.x,b.y,3,0,Math.PI*2);ctx.fill();
+  for(const bullet of bullets) {
+    const p=project(bullet.x,bullet.y,7);
+    ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();
   }
 }
 
 function drawPlayer() {
-  ctx.save();
-  ctx.translate(player.x,player.y);
-  ctx.rotate(player.angle);
-  ctx.fillStyle="rgba(0,0,0,.32)";
-  ctx.beginPath();ctx.ellipse(3,5,14,10,0,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle=player.inCar?"#70aeb3":"#f0ece2";
-  ctx.beginPath();ctx.arc(0,0,player.r,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#cda98a";
-  ctx.beginPath();ctx.arc(4,-1,7,0,Math.PI*2);ctx.fill();
-  ctx.restore();
-}
-
-function drawMissionMarker() {
-  const pulse=(Math.sin(performance.now()*0.006)+1)*6;
-  ctx.strokeStyle="#ffd166";
-  ctx.lineWidth=5;
-  ctx.beginPath();ctx.arc(missionTarget.x,missionTarget.y,32+pulse,0,Math.PI*2);ctx.stroke();
-  ctx.fillStyle="rgba(255,209,102,.18)";
-  ctx.beginPath();ctx.arc(missionTarget.x,missionTarget.y,32+pulse,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle="#ffd166";
-  ctx.beginPath();ctx.moveTo(missionTarget.x,missionTarget.y-55);ctx.lineTo(missionTarget.x-12,missionTarget.y-77);ctx.lineTo(missionTarget.x+12,missionTarget.y-77);ctx.closePath();ctx.fill();
+  if(player.inCar) return;
+  const foot=project(player.x,player.y);
+  const torso=project(player.x,player.y,17);
+  const head=project(player.x,player.y,23);
+  ctx.fillStyle="rgba(0,0,0,.3)";
+  ctx.beginPath();ctx.ellipse(foot.x+3,foot.y+3,10,5,0,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle="#34403b";ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(foot.x,foot.y);ctx.lineTo(torso.x,torso.y);ctx.stroke();
+  ctx.fillStyle="#f0ece2";ctx.beginPath();ctx.arc(torso.x,torso.y,6,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle="#cda98a";ctx.beginPath();ctx.arc(head.x,head.y,4,0,Math.PI*2);ctx.fill();
+  const weapon=project(player.x+Math.cos(player.angle)*14,player.y+Math.sin(player.angle)*14,18);
+  ctx.strokeStyle="#272c2a";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(torso.x,torso.y);ctx.lineTo(weapon.x,weapon.y);ctx.stroke();
 }
 
 function drawMinimap() {
@@ -554,10 +577,6 @@ function drawMinimap() {
   mctx.fillStyle="#ffd166";
   mctx.beginPath();mctx.arc(px,py,4,0,Math.PI*2);mctx.fill();
   mctx.strokeStyle="#fff";mctx.lineWidth=2;mctx.beginPath();mctx.arc(px,py,6,0,Math.PI*2);mctx.stroke();
-  if(missionStage===1||missionStage===2) {
-    mctx.fillStyle="#ffd166";
-    mctx.beginPath();mctx.arc(missionTarget.x/WORLD.w*w,missionTarget.y/WORLD.h*h,5,0,Math.PI*2);mctx.fill();
-  }
 }
 
 function loop(time) {
@@ -572,7 +591,6 @@ window.addEventListener("resize",resize);
 window.addEventListener("keydown",e=>{
   keys[e.code]=true;
   if(e.code==="KeyE") enterExit();
-  if(e.code==="KeyR") restartMission();
   if(e.code==="KeyQ") reloadWeapon();
 });
 window.addEventListener("keyup",e=>keys[e.code]=false);

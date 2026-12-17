@@ -104,22 +104,6 @@ canvas#game {
 }
 #weaponIcon { color: #ddd; font-size: 28px; }
 
-.mission {
-  position: fixed;
-  top: 110px;
-  right: 32px;
-  width: 260px;
-  padding: 12px 14px 13px;
-  border-left: 3px solid var(--gold);
-  background: rgba(12, 18, 15, .78);
-  text-transform: uppercase;
-  transition: opacity .25s, transform .25s;
-}
-.mission.hidden { opacity: 0; transform: translateX(20px); }
-.mission-kicker { color: var(--gold); font-size: 10px; letter-spacing: 2px; }
-#missionTitle { font-size: 18px; font-weight: 900; margin: 3px 0; }
-#missionText { color: #c8d1cb; font: 12px/1.35 Arial, sans-serif; text-transform: none; }
-
 #prompt {
   position: fixed;
   left: 50%;
@@ -248,7 +232,6 @@ kbd {
   .hud-top { top: 15px; left: 16px; right: 16px; }
   #district { font-size: 14px; }
   .money { font-size: 20px; }
-  .mission { top: 75px; right: 12px; width: 210px; }
   .hud-bottom { left: 16px; bottom: 15px; }
   #minimap { width: 130px; height: 130px; left: 50%; bottom: 16px; transform: translateX(-50%) rotate(-2deg); }
   #map { width: 130px; height: 130px; }
