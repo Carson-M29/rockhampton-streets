@@ -16,10 +16,21 @@ html, body {
   font-family: "Arial Narrow", "Roboto Condensed", Impact, sans-serif;
 }
 
-canvas#game {
-  display: block;
+canvas#world3d, canvas#game {
+  position: fixed;
+  inset: 0;
   width: 100vw;
   height: 100vh;
+}
+
+canvas#world3d {
+  display: block;
+}
+
+canvas#game {
+  z-index: 1;
+  display: block;
+  background: transparent;
 }
 
 #vignette {

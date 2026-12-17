@@ -4,8 +4,12 @@ const mapCanvas = document.getElementById("map");
 const mctx = mapCanvas.getContext("2d");
 const worldMapCanvas = document.getElementById("worldMap");
 const worldMapCtx = worldMapCanvas.getContext("2d");
+let worldRenderer = null;
 
-const WORLD = { w: 2400, h: 1800 };
+const WORLD = { w: 4800, h: 3200 };
+const TOWN = { w: 2400, h: 1800 };
+const MILITARY_BASE = { x: 3900, y: 680, w: 650, h: 600 };
+const AIRPORT = { x: 3250, y: 2000, w: 1400, h: 900 };
 const ISO_X = 0.62;
 const ISO_Y = 0.34;
 const ISO_Z = 0.86;
@@ -19,30 +23,33 @@ const keys = {};
 const mouse = { x: 0, y: 0, down: false };
 
 const player = {
-  x: 1180, y: 1040, r: 12, angle: 0,
+  x: 980, y: 940, r: 12, angle: 0,
   speed: 190, health: 100, armor: 35,
   inCar: null, money: 1250, ammo: 48, mag: 12,
-  shootCooldown: 0, invincible: 0
+  magSize: 12, weapon: "Pistol",
+  shootCooldown: 0, invincible: 0, insideBase: false
 };
 
 const camera = { x: player.x, y: player.y };
 
 const roads = [
-  { x: 0, y: 980, w: WORLD.w, h: 72, name: "Quay Street" },
-  { x: 0, y: 760, w: WORLD.w, h: 58, name: "East Street" },
-  { x: 0, y: 1280, w: WORLD.w, h: 62, name: "Berserker Street" },
-  { x: 0, y: 420, w: WORLD.w, h: 48, name: "Murray Street" },
-  { x: 0, y: 590, w: WORLD.w, h: 48, name: "Denham Street" },
-  { x: 0, y: 1590, w: WORLD.w, h: 50, name: "Allenstown Road" },
-  { x: 500, y: 0, w: 64, h: WORLD.h, name: "William Street" },
-  { x: 820, y: 0, w: 68, h: WORLD.h, name: "Denham Street" },
-  { x: 1120, y: 0, w: 72, h: WORLD.h, name: "Bolsover Street" },
-  { x: 1460, y: 0, w: 66, h: WORLD.h, name: "William Street" },
-  { x: 1780, y: 0, w: 64, h: WORLD.h, name: "George Street" },
-  { x: 2100, y: 0, w: 68, h: WORLD.h, name: "Elphinstone Street" },
+  { x: 0, y: 980, w: TOWN.w, h: 72, name: "Quay Street" },
+  { x: 0, y: 760, w: TOWN.w, h: 58, name: "East Street" },
+  { x: 0, y: 1280, w: TOWN.w, h: 62, name: "Berserker Street" },
+  { x: 0, y: 420, w: TOWN.w, h: 48, name: "Murray Street" },
+  { x: 0, y: 590, w: TOWN.w, h: 48, name: "Denham Street" },
+  { x: 0, y: 1590, w: TOWN.w, h: 50, name: "Allenstown Road" },
+  { x: 500, y: 0, w: 64, h: TOWN.h, name: "William Street" },
+  { x: 820, y: 0, w: 68, h: TOWN.h, name: "Denham Street" },
+  { x: 1120, y: 0, w: 72, h: TOWN.h, name: "Bolsover Street" },
+  { x: 1460, y: 0, w: 66, h: TOWN.h, name: "William Street" },
+  { x: 1780, y: 0, w: 64, h: TOWN.h, name: "George Street" },
+  { x: 2100, y: 0, w: 68, h: TOWN.h, name: "Elphinstone Street" },
 ];
 
 const river = { x: 0, y: 1160, w: 2400, h: 240 };
+const highway = { x: 2250, y: 940, w: 1650, h: 78 };
+const airportRoad = { x: 2950, y: 1580, w: 510, h: 56 };
 const buildings = [
   { x: 580, y: 820, w: 190, h: 105, z: 58, name: "Post Office", color:"#d6c5a5" },
   { x: 910, y: 650, w: 150, h: 80, z: 78, name: "Rockhampton Club", color:"#ad9a77" },
@@ -80,20 +87,29 @@ for(let y=120,row=0;y<1760;y+=170,row++) {
 
 const trees = [];
 for (let i = 0; i < 150; i++) {
-  const x = (i * 193 + 70) % WORLD.w;
-  const y = (i * 317 + 90) % WORLD.h;
+  const x = (i * 193 + 70) % TOWN.w;
+  const y = (i * 317 + 90) % TOWN.h;
   if (!roadAt(x, y) && !collidesBuilding(x,y,10) && !(x > 0 && x < 650 && y > 1430)) {
     trees.push({ x, y, r: 12 + (i * 7) % 10 });
   }
 }
 
 const cars = [
-  { x: 1060, y: 998, r: 18, angle: 0, color:"#c83a37", speed:0, ai:false, stolen:false, name:"Hatch" },
-  { x: 1490, y: 1310, r: 19, angle: Math.PI/2, color:"#e5c24c", speed:0, ai:false, stolen:false, name:"Comet" },
-  { x: 860, y: 780, r: 18, angle: Math.PI, color:"#4e74a8", speed:0, ai:false, stolen:false, name:"Sedan" },
-  { x: 2120, y: 1016, r: 19, angle: 0, color:"#e4e3dc", speed:0, ai:false, stolen:false, name:"UTE" },
-  { x: 530, y: 1310, r: 19, angle: Math.PI/2, color:"#3b8f67", speed:0, ai:true, stolen:false, name:"Cruiser" },
-  { x: 2130, y: 790, r: 19, angle: -Math.PI/2, color:"#c56834", speed:0, ai:true, stolen:false, name:"Utility" },
+  { x: 1060, y: 998, r: 18, angle: 0, color:"#c83a37", speed:0, ai:false, stolen:false, name:"Hatch", type:"car" },
+  { x: 1490, y: 1310, r: 19, angle: Math.PI/2, color:"#e5c24c", speed:0, ai:false, stolen:false, name:"Comet", type:"car" },
+  { x: 860, y: 780, r: 18, angle: Math.PI, color:"#4e74a8", speed:0, ai:false, stolen:false, name:"Sedan", type:"car" },
+  { x: 2120, y: 1016, r: 19, angle: 0, color:"#e4e3dc", speed:0, ai:false, stolen:false, name:"UTE", type:"car" },
+  { x: 530, y: 1310, r: 19, angle: Math.PI/2, color:"#3b8f67", speed:0, ai:true, stolen:false, name:"Cruiser", type:"car" },
+  { x: 2130, y: 790, r: 19, angle: -Math.PI/2, color:"#c56834", speed:0, ai:true, stolen:false, name:"Utility", type:"car" },
+  { x: 4190, y: 880, r: 26, angle: 0, color:"#66734b", speed:0, ai:false, stolen:false, name:"M1 Tank", type:"tank" },
+  { x: 4325, y: 1080, r: 32, angle: 0, color:"#82907a", speed:0, ai:false, stolen:false, name:"Fighter Jet", type:"jet", altitude:0 },
+  { x: 4210, y: 2180, r: 32, angle: Math.PI/2, color:"#bbc3bd", speed:0, ai:false, stolen:false, name:"Airport Jet", type:"jet", altitude:0 },
+];
+
+const weaponPickups = [
+  { x: 4025, y: 835, name:"Service rifle", collected:false },
+  { x: 4090, y: 1150, name:"Ammo crate", collected:false },
+  { x: 4410, y: 920, name:"Rifle", collected:false },
 ];
 
 const npcs = [];
@@ -158,12 +174,18 @@ function update(dt) {
     const backward = (keys.KeyS || mobileVector.y > 0.25) ? 1 : 0;
     const left = (keys.KeyA || mobileVector.x < -0.25) ? 1 : 0;
     const right = (keys.KeyD || mobileVector.x > 0.25) ? 1 : 0;
-    car.speed += (forward ? 260 : backward ? -150 : 0) * dt;
+    const acceleration=car.type==="jet"?420:car.type==="tank"?150:260;
+    const maxSpeed=car.type==="jet"?760:car.type==="tank"?145:300;
+    car.speed += (forward ? acceleration : backward ? -acceleration*.58 : 0) * dt;
     car.speed *= Math.pow(0.985, dt * 60);
-    car.speed = Math.max(-120, Math.min(300, car.speed));
+    car.speed = Math.max(-maxSpeed*.4, Math.min(maxSpeed, car.speed));
     if (Math.abs(car.speed) > 8) car.angle += (right-left) * 1.8 * dt * Math.sign(car.speed);
     car.x += Math.cos(car.angle) * car.speed * dt;
     car.y += Math.sin(car.angle) * car.speed * dt;
+    if(car.type==="jet") {
+      if(keys.Space&&car.speed>190) car.altitude=Math.min(260,car.altitude+130*dt);
+      else if(car.altitude>0) car.altitude=Math.max(0,car.altitude-(keys.ShiftLeft||keys.ShiftRight?170:26)*dt);
+    }
     car.x = Math.max(30, Math.min(WORLD.w-30, car.x));
     car.y = Math.max(30, Math.min(WORLD.h-30, car.y));
     player.x = car.x;
@@ -227,7 +249,18 @@ function update(dt) {
     }
   }
 
-  if (wanted > 0) {
+  const insideBase=player.x>=MILITARY_BASE.x&&player.x<=MILITARY_BASE.x+MILITARY_BASE.w
+    &&player.y>=MILITARY_BASE.y&&player.y<=MILITARY_BASE.y+MILITARY_BASE.h;
+  if(insideBase&&!player.insideBase) {
+    wanted=5;
+    wantedDecay=0;
+    showToast("RESTRICTED AREA  •  MAXIMUM WANTED");
+  }
+  player.insideBase=insideBase;
+
+  if(wanted>0&&player.insideBase) {
+    wantedDecay=0;
+  } else if (wanted > 0) {
     wantedDecay += dt;
     if (wantedDecay > 12) { wanted = Math.max(0,wanted-1); wantedDecay=0; }
   }
@@ -243,10 +276,15 @@ function updatePrompt() {
   const prompt = document.getElementById("prompt");
   let text = "";
   if (!player.inCar) {
-    const near = cars.find(c => Math.hypot(c.x-player.x,c.y-player.y)<55);
+    const near = cars.find(c => Math.hypot(c.x-player.x,c.y-player.y)<Math.max(55,c.r*2.5));
+    const pickup=weaponPickups.find(item=>!item.collected&&Math.hypot(item.x-player.x,item.y-player.y)<50);
     if (near) text = `Press E to enter ${near.name}`;
+    else if(pickup) text=`Press E to take ${pickup.name}`;
   } else {
-    text = "Press E to exit vehicle";
+    text = player.inCar.type==="jet"&&player.inCar.altitude>4
+      ? "Land before exiting the jet"
+      : player.inCar.type==="jet" ? "WASD fly • Space take off • Shift descend • E exit"
+      : "WASD drive • E exit vehicle";
   }
   prompt.textContent=text;
   prompt.classList.toggle("visible",!!text);
@@ -255,13 +293,17 @@ function updatePrompt() {
 function shoot() {
   if (!running || player.shootCooldown > 0) return;
   if (player.mag <= 0) {
-    if (player.ammo > 0) { player.mag=12; player.ammo-=12; showToast("Reloaded"); }
+    if (player.ammo > 0) {
+      player.mag=Math.min(player.magSize,player.ammo);
+      player.ammo-=player.mag;
+      showToast("Reloaded");
+    }
     else { showToast("Out of ammo"); }
     player.shootCooldown=.5;
     return;
   }
   player.mag--;
-  player.shootCooldown=.16;
+  player.shootCooldown=player.weapon==="Rifle"?.095:.16;
 
   const sx = player.x, sy = player.y;
   let angle;
@@ -292,25 +334,46 @@ function shoot() {
 function enterExit() {
   if (player.inCar) {
     const car = player.inCar;
+    if(car.type==="jet"&&car.altitude>4) {
+      showToast("LAND BEFORE EXITING");
+      return;
+    }
     const side = car.angle + Math.PI/2;
     player.x = car.x + Math.cos(side)*38;
     player.y = car.y + Math.sin(side)*38;
     player.inCar = null;
   } else {
-    const near = cars.find(c => Math.hypot(c.x-player.x,c.y-player.y)<55);
+    const near = cars.find(c => Math.hypot(c.x-player.x,c.y-player.y)<Math.max(55,c.r*2.5));
     if (near) {
       player.inCar=near;
       near.stolen=true;
       near.ai=false;
       if (!near.warned) { wanted=Math.min(5,wanted+2); near.warned=true; }
+      if(near.type==="tank") showToast("TANK TAKEN  •  DRIVE WITH WASD");
+      if(near.type==="jet") showToast("JET TAKEN  •  BUILD SPEED, THEN HOLD SPACE");
+    } else {
+      const pickup=weaponPickups.find(item=>!item.collected&&Math.hypot(item.x-player.x,item.y-player.y)<50);
+      if(pickup) {
+        pickup.collected=true;
+        if(pickup.name==="Service rifle") {
+          player.weapon="Rifle";
+          player.magSize=30;
+          player.mag=30;
+          player.ammo+=90;
+          showToast("SERVICE RIFLE TAKEN");
+        } else {
+          player.ammo+=45;
+          showToast("AMMO COLLECTED");
+        }
+        updateHUD();
+      }
     }
   }
-
 }
 
 function reloadWeapon() {
-  if (player.mag >= 12 || player.ammo <= 0) return;
-  const needed = 12 - player.mag;
+  if (player.mag >= player.magSize || player.ammo <= 0) return;
+  const needed = player.magSize - player.mag;
   const loaded = Math.min(needed, player.ammo);
   player.mag += loaded;
   player.ammo -= loaded;
@@ -329,16 +392,26 @@ function updateHUD() {
   document.getElementById("clock").textContent=`${String(hours).padStart(2,"0")}:${String(minutes).padStart(2,"0")}`;
 
   let district="CENTRAL ROCKHAMPTON";
-  if (player.x<550) district="WEST ROCKHAMPTON";
+  if(player.x>=MILITARY_BASE.x&&player.x<=MILITARY_BASE.x+MILITARY_BASE.w
+    &&player.y>=MILITARY_BASE.y&&player.y<=MILITARY_BASE.y+MILITARY_BASE.h) district="MILITARY BASE";
+  else if(player.x>=AIRPORT.x&&player.x<=AIRPORT.x+AIRPORT.w
+    &&player.y>=AIRPORT.y&&player.y<=AIRPORT.y+AIRPORT.h) district="ROCKHAMPTON AIRPORT";
+  else if(player.x>TOWN.w) district="CAPRICORN HIGHWAY";
+  else if (player.x<550) district="WEST ROCKHAMPTON";
   else if (player.x>2050) district="KAWANA";
   else if (player.y>1400) district="THE RANGE";
   else if (player.y>1120) district="RIVERFRONT";
   document.getElementById("district").textContent=district;
 
-  const nearbyRoad=[...roads].sort((a,b)=>Math.abs(a.y-player.y)-Math.abs(b.y-player.y))[0];
-  const nearbyVertical=[...roads].sort((a,b)=>Math.abs(a.x-player.x)-Math.abs(b.x-player.x))[0];
-  document.getElementById("street").textContent =
-    Math.abs(nearbyRoad.y-player.y)<Math.abs(nearbyVertical.x-player.x) ? nearbyRoad.name : nearbyVertical.name;
+  document.getElementById("weaponIcon").textContent=player.weapon==="Rifle"?"▰":"◉";
+  if(player.x>TOWN.w) {
+    document.getElementById("street").textContent=player.x> MILITARY_BASE.x?"Base Access Road":"Capricorn Highway";
+  } else {
+    const nearbyRoad=[...roads].sort((a,b)=>Math.abs(a.y-player.y)-Math.abs(b.y-player.y))[0];
+    const nearbyVertical=[...roads].sort((a,b)=>Math.abs(a.x-player.x)-Math.abs(b.x-player.x))[0];
+    document.getElementById("street").textContent =
+      Math.abs(nearbyRoad.y-player.y)<Math.abs(nearbyVertical.x-player.x) ? nearbyRoad.name : nearbyVertical.name;
+  }
 }
 
 let toastTimer=0;
@@ -380,6 +453,13 @@ function worldPoint(x,y,angle,forward,side) {
 }
 
 function draw() {
+  if(worldRenderer) {
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    worldRenderer.render({player,cars,npcs,bullets,collectibles,weaponPickups});
+    drawMinimap();
+    if(mapOpen) drawWorldMap();
+    return;
+  }
   ctx.clearRect(0,0,innerWidth,innerHeight);
   const sky=ctx.createLinearGradient(0,0,0,innerHeight);
   sky.addColorStop(0,"#a9c7c1");
@@ -594,14 +674,26 @@ function drawMinimap() {
   const w=mapCanvas.width,h=mapCanvas.height;
   mctx.clearRect(0,0,w,h);
   mctx.fillStyle="#718052";mctx.fillRect(0,0,w,h);
-  mctx.fillStyle="#486d62";mctx.fillRect(0,h*.64,w,h*.12);
+  mctx.fillStyle="#486d62";mctx.fillRect(0,river.y/WORLD.h*h,w,river.h/WORLD.h*h);
   mctx.fillStyle="#aaa9a0";
   for(const r of roads) {
     mctx.fillRect(r.x/WORLD.w*w,r.y/WORLD.h*h,r.w/WORLD.w*w,r.h/WORLD.h*h);
   }
+  mctx.fillStyle="#d6b66e";
+  mctx.fillRect(highway.x/WORLD.w*w,highway.y/WORLD.h*h,highway.w/WORLD.w*w,highway.h/WORLD.h*h);
+  mctx.fillRect(airportRoad.x/WORLD.w*w,airportRoad.y/WORLD.h*h,airportRoad.w/WORLD.w*w,airportRoad.h/WORLD.h*h);
+  mctx.fillStyle="#887a62";
+  mctx.fillRect(MILITARY_BASE.x/WORLD.w*w,MILITARY_BASE.y/WORLD.h*h,MILITARY_BASE.w/WORLD.w*w,MILITARY_BASE.h/WORLD.h*h);
+  mctx.fillStyle="#d7d0bd";
+  mctx.fillRect(AIRPORT.x/WORLD.w*w,AIRPORT.y/WORLD.h*h,AIRPORT.w/WORLD.w*w,AIRPORT.h/WORLD.h*h);
   mctx.fillStyle="#d6c5a5";
   for(const b of buildings) {
     mctx.fillRect(b.x/WORLD.w*w,b.y/WORLD.h*h,Math.max(1,b.w/WORLD.w*w),Math.max(1,b.h/WORLD.h*h));
+  }
+  for(const pickup of weaponPickups) {
+    if(pickup.collected) continue;
+    mctx.fillStyle="#ffd166";
+    mctx.fillRect(pickup.x/WORLD.w*w-1,pickup.y/WORLD.h*h-1,3,3);
   }
   const px=player.x/WORLD.w*w,py=player.y/WORLD.h*h;
   mctx.fillStyle="#ffd166";
@@ -672,6 +764,33 @@ function drawWorldMap() {
     rect(road.x+margin,road.y+margin,road.w-margin*2,road.h-margin*2);
   }
 
+  map.fillStyle="#505452";
+  rect(3000,highway.y+highway.h,58,562);
+  map.fillStyle="#505452";
+  rect(highway.x,highway.y,highway.w,highway.h);
+  map.fillStyle="#d6b66e";
+  rect(airportRoad.x,airportRoad.y,airportRoad.w,airportRoad.h);
+  rect(2900,1580,80,480);
+  rect(2900,2010,520,55);
+  map.fillStyle="#77745f";
+  rect(MILITARY_BASE.x,MILITARY_BASE.y,MILITARY_BASE.w,MILITARY_BASE.h);
+  map.strokeStyle="#4c514a";map.lineWidth=3;
+  const baseOutline=[
+    [MILITARY_BASE.x,MILITARY_BASE.y],
+    [MILITARY_BASE.x+MILITARY_BASE.w,MILITARY_BASE.y],
+    [MILITARY_BASE.x+MILITARY_BASE.w,MILITARY_BASE.y+MILITARY_BASE.h],
+    [MILITARY_BASE.x,MILITARY_BASE.y+MILITARY_BASE.h]
+  ].map(([x,y])=>screenPoint(x,y));
+  map.beginPath();map.moveTo(baseOutline[0].x,baseOutline[0].y);
+  for(let i=1;i<baseOutline.length;i++) map.lineTo(baseOutline[i].x,baseOutline[i].y);
+  map.closePath();map.stroke();
+  map.fillStyle="#aaa594";
+  rect(AIRPORT.x,AIRPORT.y,AIRPORT.w,AIRPORT.h);
+  map.fillStyle="#454b4b";
+  rect(AIRPORT.x+95,AIRPORT.y+365,AIRPORT.w-170,130);
+  map.fillStyle="#e9e4d1";
+  for(let x=AIRPORT.x+150;x<AIRPORT.x+AIRPORT.w-120;x+=100) rect(x,AIRPORT.y+426,48,3);
+
   map.fillStyle="#8e7c63";
   for(const b of buildings) {
     const points=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(([x,y])=>screenPoint(x,y));
@@ -684,20 +803,21 @@ function drawWorldMap() {
   }
 
   map.fillStyle="#38523e";
-  map.font="bold 14px Arial";
+  map.font="bold 11px Arial";
   for(const [text,x,y] of [
     ["FITZROY RIVER",1330,1268],
     ["BOTANIC GARDENS",1900,330],
     ["QUEENS PARK",1830,690],
-    ["SHOWGROUNDS",205,690],
+    ["SHOWGROUNDS",170,800],
     ["ARCHER PARK",135,1530]
   ]) {
     const point=screenPoint(x,y);
     map.fillText(text,point.x,point.y);
   }
   map.fillStyle="#594c3b";
-  map.font="bold 12px Arial";
+  map.font="bold 9px Arial";
   for(const road of roads) {
+    if(!["Quay Street","East Street","Berserker Street","Bolsover Street","George Street","Elphinstone Street"].includes(road.name)) continue;
     const label=road.name.toUpperCase();
     map.save();
     if(road.w>road.h) {
@@ -719,10 +839,13 @@ function drawWorldMap() {
   map.fillText("ROCKHAMPTON",city.x,city.y);
   map.font="bold 15px Arial";
   for(const [text,x,y] of [
-    ["WANDAL",330,520],
+    ["WANDAL",280,500],
     ["KAWANA",2050,700],
     ["ALLENSTOWN",250,1660],
-    ["NORTH ROCKHAMPTON",610,250]
+    ["NORTH ROCKHAMPTON",610,250],
+    ["CAPRICORN HIGHWAY",2800,890],
+    ["MILITARY BASE",MILITARY_BASE.x+75,MILITARY_BASE.y+550],
+    ["ROCKHAMPTON AIRPORT",AIRPORT.x+430,AIRPORT.y+100]
   ]) {
     const point=screenPoint(x,y);
     map.fillText(text,point.x,point.y);
@@ -778,6 +901,7 @@ window.addEventListener("keydown",e=>{
   keys[e.code]=true;
   if(e.code==="KeyE") enterExit();
   if(e.code==="KeyQ") reloadWeapon();
+  if(e.code==="Space"&&running) e.preventDefault();
 });
 window.addEventListener("keyup",e=>keys[e.code]=false);
 canvas.addEventListener("mousemove",e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
@@ -814,5 +938,9 @@ joystick.addEventListener("touchstart",moveStick,{passive:false});
 joystick.addEventListener("touchmove",e=>{e.preventDefault();moveStick(e);},{passive:false});
 joystick.addEventListener("touchend",()=>{mobileVector.x=0;mobileVector.y=0;stick.style.left="29px";stick.style.top="29px";});
 
+if(window.World3DRenderer) {
+  const renderer=new World3DRenderer(document.getElementById("world3d"),{WORLD,TOWN,MILITARY_BASE,AIRPORT,roads,river,highway,airportRoad,buildings,trees,cars,weaponPickups});
+  if(renderer.gl) worldRenderer=renderer;
+}
 resize();
 requestAnimationFrame(loop);

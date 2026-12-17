@@ -5,9 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Rocky Streets — Open World</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%23111713%22/><text x=%2250%22 y=%2270%22 font-size=%2265%22 text-anchor=%22middle%22 fill=%22%23ffd166%22>R</text></svg>" />
-  <link rel="stylesheet" href="styles.css?v=rockhampton-map-v3" />
+  <link rel="stylesheet" href="styles.css?v=desert-expansion" />
 </head>
 <body>
+  <canvas id="world3d" aria-hidden="true"></canvas>
   <canvas id="game"></canvas>
 
   <div id="vignette"></div>
@@ -72,6 +73,7 @@
         <span><kbd>Click</kbd> Shoot</span>
         <span><kbd>Q</kbd> Reload</span>
         <span><kbd>M</kbd> City map</span>
+        <span><kbd>Space</kbd> Take off / <kbd>Shift</kbd> descend</span>
         <span>No quests • Roam freely</span>
       </div>
     </div>
@@ -83,6 +85,7 @@
     <button id="mobileShoot">●</button>
   </div>
 
-  <script src="game.js?v=rockhampton-map-v3"></script>
+  <script src="renderer3d.js?v=desert-expansion" defer></script>
+  <script src="game.js?v=desert-expansion" defer></script>
 </body>
 </html>
