@@ -158,6 +158,80 @@ canvas#game {
   pointer-events: none;
 }
 
+#mapOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  display: none;
+  place-items: center;
+  padding: 3vh 3vw;
+  background: rgba(5, 11, 10, .88);
+  backdrop-filter: blur(7px);
+}
+#mapOverlay.open { display: grid; }
+.map-panel {
+  width: min(1260px, 96vw);
+  padding: clamp(14px, 2.4vw, 30px);
+  border: 1px solid rgba(255,255,255,.2);
+  background: #18211d;
+  box-shadow: 0 24px 80px rgba(0,0,0,.55);
+}
+.map-heading, .map-legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.map-eyebrow {
+  color: var(--cyan);
+  font: 800 10px Arial, sans-serif;
+  letter-spacing: 3px;
+}
+.map-heading h2 {
+  margin: 5px 0 16px;
+  font-size: clamp(18px, 3vw, 29px);
+  letter-spacing: 2px;
+}
+.map-heading h2 span {
+  color: #b6c0b9;
+  font-size: .62em;
+  font-weight: 500;
+}
+#closeMap {
+  flex: 0 0 auto;
+  padding: 9px 12px;
+  border: 1px solid rgba(255,255,255,.28);
+  background: #27322c;
+  color: white;
+  font-weight: 800;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+#closeMap:hover { background: #39483e; }
+#worldMap {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 67vh;
+  border: 1px solid rgba(255,255,255,.14);
+  background: #d7d0ac;
+}
+.map-legend {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  padding-top: 15px;
+  color: #d4ddd6;
+  font: 800 10px Arial, sans-serif;
+  letter-spacing: 1.3px;
+}
+.map-legend span { display: flex; align-items: center; gap: 7px; }
+.map-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.legend-player { background: #e55044; box-shadow: 0 0 0 2px #fff; }
+.legend-road { background: #e8a84c; border-radius: 2px !important; }
+.legend-river { background: #78b6bf; }
+.map-help { margin-left: auto; color: #94a49a; }
+
 #startScreen {
   position: fixed;
   inset: 0;
@@ -235,6 +309,10 @@ kbd {
   .hud-bottom { left: 16px; bottom: 15px; }
   #minimap { width: 130px; height: 130px; left: 50%; bottom: 16px; transform: translateX(-50%) rotate(-2deg); }
   #map { width: 130px; height: 130px; }
+  #mapOverlay { padding: 12px; }
+  .map-panel { width: 100%; padding: 13px; }
+  #worldMap { max-height: 62vh; }
+  .map-help { margin-left: 0; width: 100%; }
   .weapon { display: none; }
   #mobileControls { display: block; position: fixed; inset: 0; pointer-events: none; }
   #joystick {

@@ -2,6 +2,8 @@ const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
 const mapCanvas = document.getElementById("map");
 const mctx = mapCanvas.getContext("2d");
+const worldMapCanvas = document.getElementById("worldMap");
+const worldMapCtx = worldMapCanvas.getContext("2d");
 
 const WORLD = { w: 2400, h: 1800 };
 const ISO_X = 0.62;
@@ -9,6 +11,7 @@ const ISO_Y = 0.34;
 const ISO_Z = 0.86;
 let dpr = 1;
 let running = false;
+let mapOpen = false;
 let lastTime = 0;
 let gameTime = 12 * 60;
 
@@ -28,6 +31,9 @@ const roads = [
   { x: 0, y: 980, w: WORLD.w, h: 72, name: "Quay Street" },
   { x: 0, y: 760, w: WORLD.w, h: 58, name: "East Street" },
   { x: 0, y: 1280, w: WORLD.w, h: 62, name: "Berserker Street" },
+  { x: 0, y: 420, w: WORLD.w, h: 48, name: "Murray Street" },
+  { x: 0, y: 590, w: WORLD.w, h: 48, name: "Denham Street" },
+  { x: 0, y: 1590, w: WORLD.w, h: 50, name: "Allenstown Road" },
   { x: 500, y: 0, w: 64, h: WORLD.h, name: "William Street" },
   { x: 820, y: 0, w: 68, h: WORLD.h, name: "Denham Street" },
   { x: 1120, y: 0, w: 72, h: WORLD.h, name: "Bolsover Street" },
@@ -52,11 +58,31 @@ const buildings = [
   { x: 120, y: 1360, w: 260, h: 170, z: 24, name: "Archer Park", color:"#a7a184" },
 ];
 
+const houseColors = ["#c9b58e","#d3c7a6","#b7b69d","#c28f69","#aab49b","#d1b988"];
+const houseNames = ["Corner Store","Queenslander","Bakery","Workshop","Terrace House","Local Shops"];
+for(let y=120,row=0;y<1760;y+=170,row++) {
+  for(let x=95,col=0;x<2310;x+=175,col++) {
+    const lotX=x+((row*37+col*19)%32);
+    const lotY=y+((row*23+col*31)%28);
+    const lotW=62+(row*13+col*17)%35;
+    const lotH=48+(row*19+col*11)%34;
+    const crossesRoad=roads.some(r=>lotX<r.x+r.w&&lotX+lotW>r.x&&lotY<r.y+r.h&&lotY+lotH>r.y);
+    const inRiver=lotY<river.y+river.h&&lotY+lotH>river.y;
+    const overlaps=buildings.some(b=>lotX<b.x+b.w+16&&lotX+lotW>b.x-16&&lotY<b.y+b.h+16&&lotY+lotH>b.y-16);
+    if(crossesRoad||inRiver||overlaps) continue;
+    buildings.push({
+      x:lotX,y:lotY,w:lotW,h:lotH,z:18+(row*7+col*9)%25,
+      name:houseNames[(row*3+col)%houseNames.length],
+      color:houseColors[(row+col*2)%houseColors.length]
+    });
+  }
+}
+
 const trees = [];
 for (let i = 0; i < 150; i++) {
   const x = (i * 193 + 70) % WORLD.w;
   const y = (i * 317 + 90) % WORLD.h;
-  if (!roadAt(x, y) && !(x > 0 && x < 650 && y > 1430)) {
+  if (!roadAt(x, y) && !collidesBuilding(x,y,10) && !(x > 0 && x < 650 && y > 1430)) {
     trees.push({ x, y, r: 12 + (i * 7) % 10 });
   }
 }
@@ -121,7 +147,7 @@ function inputVector() {
 const mobileVector = { x:0, y:0 };
 
 function update(dt) {
-  if (!running) return;
+  if (!running || mapOpen) return;
   gameTime = (gameTime + dt * 8) % (24 * 60);
   player.shootCooldown -= dt;
   player.invincible -= dt;
@@ -573,10 +599,160 @@ function drawMinimap() {
   for(const r of roads) {
     mctx.fillRect(r.x/WORLD.w*w,r.y/WORLD.h*h,r.w/WORLD.w*w,r.h/WORLD.h*h);
   }
+  mctx.fillStyle="#d6c5a5";
+  for(const b of buildings) {
+    mctx.fillRect(b.x/WORLD.w*w,b.y/WORLD.h*h,Math.max(1,b.w/WORLD.w*w),Math.max(1,b.h/WORLD.h*h));
+  }
   const px=player.x/WORLD.w*w,py=player.y/WORLD.h*h;
   mctx.fillStyle="#ffd166";
   mctx.beginPath();mctx.arc(px,py,4,0,Math.PI*2);mctx.fill();
   mctx.strokeStyle="#fff";mctx.lineWidth=2;mctx.beginPath();mctx.arc(px,py,6,0,Math.PI*2);mctx.stroke();
+}
+
+function drawWorldMap() {
+  const map=worldMapCtx;
+  const width=worldMapCanvas.width;
+  const height=worldMapCanvas.height;
+  const rotation=Math.PI/6;
+  const cos=Math.cos(rotation),sin=Math.sin(rotation);
+  const worldCorners=[[0,0],[WORLD.w,0],[WORLD.w,WORLD.h],[0,WORLD.h]].map(([x,y])=>({
+    x:(x-WORLD.w/2)*cos-(y-WORLD.h/2)*sin,
+    y:(x-WORLD.w/2)*sin+(y-WORLD.h/2)*cos
+  }));
+  const minX=Math.min(...worldCorners.map(point=>point.x));
+  const maxX=Math.max(...worldCorners.map(point=>point.x));
+  const minY=Math.min(...worldCorners.map(point=>point.y));
+  const maxY=Math.max(...worldCorners.map(point=>point.y));
+  const scale=Math.min((width-80)/(maxX-minX),(height-80)/(maxY-minY));
+  const offsetX=(width-(maxX-minX)*scale)/2-minX*scale;
+  const offsetY=(height-(maxY-minY)*scale)/2-minY*scale;
+  const screenPoint=(x,y)=>({
+    x:offsetX+((x-WORLD.w/2)*cos-(y-WORLD.h/2)*sin)*scale,
+    y:offsetY+((x-WORLD.w/2)*sin+(y-WORLD.h/2)*cos)*scale
+  });
+  const rect=(x,y,w,h)=>{
+    const points=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(([a,b])=>screenPoint(a,b));
+    map.beginPath();map.moveTo(points[0].x,points[0].y);
+    for(let i=1;i<points.length;i++) map.lineTo(points[i].x,points[i].y);
+    map.closePath();map.fill();
+    map.strokeStyle="rgba(104,91,67,.35)";map.lineWidth=1;map.stroke();
+  };
+
+  map.clearRect(0,0,width,height);
+  map.fillStyle="#d8d1b3";
+  map.fillRect(0,0,width,height);
+  map.fillStyle="#c6bc99";
+  rect(0,0,WORLD.w,WORLD.h);
+
+  map.fillStyle="#87b9bd";
+  rect(river.x,river.y,river.w,river.h);
+  map.strokeStyle="rgba(235,249,230,.65)";
+  map.lineWidth=2;
+  for(let y=river.y+22;y<river.y+river.h;y+=32) {
+    const start=screenPoint(0,y),end=screenPoint(WORLD.w,y);
+    map.beginPath();map.moveTo(start.x,start.y);map.lineTo(end.x,end.y);map.stroke();
+  }
+
+  map.fillStyle="#a5bb83";
+  rect(1860,300,430,300);
+  rect(80,1430,380,280);
+  rect(180,620,230,160);
+  map.fillStyle="#668054";
+  for(let i=0;i<34;i++) {
+    const x=1880+(i*83)%380,y=320+(i*137)%250;
+    const point=screenPoint(x,y);
+    map.beginPath();map.arc(point.x,point.y,3.2,0,Math.PI*2);map.fill();
+  }
+
+  for(const road of roads) {
+    map.fillStyle="#e0a454";
+    rect(road.x,road.y,road.w,road.h);
+    map.fillStyle="#f2d9a8";
+    const margin=6;
+    rect(road.x+margin,road.y+margin,road.w-margin*2,road.h-margin*2);
+  }
+
+  map.fillStyle="#8e7c63";
+  for(const b of buildings) {
+    const points=[[b.x,b.y],[b.x+b.w,b.y],[b.x+b.w,b.y+b.h],[b.x,b.y+b.h]].map(([x,y])=>screenPoint(x,y));
+    map.beginPath();map.moveTo(points[0].x,points[0].y);
+    for(let i=1;i<points.length;i++) map.lineTo(points[i].x,points[i].y);
+    map.closePath();map.fill();
+    map.strokeStyle="#f0e2bd";
+    map.lineWidth=1;
+    map.stroke();
+  }
+
+  map.fillStyle="#38523e";
+  map.font="bold 14px Arial";
+  for(const [text,x,y] of [
+    ["FITZROY RIVER",1330,1268],
+    ["BOTANIC GARDENS",1900,330],
+    ["QUEENS PARK",1830,690],
+    ["SHOWGROUNDS",205,690],
+    ["ARCHER PARK",135,1530]
+  ]) {
+    const point=screenPoint(x,y);
+    map.fillText(text,point.x,point.y);
+  }
+  map.fillStyle="#594c3b";
+  map.font="bold 12px Arial";
+  for(const road of roads) {
+    const label=road.name.toUpperCase();
+    map.save();
+    if(road.w>road.h) {
+      const point=screenPoint(road.x+road.w*.55,road.y+road.h*.72);
+      map.translate(point.x,point.y);
+      map.rotate(rotation);
+      map.fillText(label,0,0);
+    } else {
+      const point=screenPoint(road.x+road.w*.72,road.y+road.h*.52);
+      map.translate(point.x,point.y);
+      map.rotate(rotation-Math.PI/2);
+      map.fillText(label,0,0);
+    }
+    map.restore();
+  }
+  map.fillStyle="#435849";
+  map.font="900 20px Arial";
+  const city=screenPoint(1020,900);
+  map.fillText("ROCKHAMPTON",city.x,city.y);
+  map.font="bold 15px Arial";
+  for(const [text,x,y] of [
+    ["WANDAL",330,520],
+    ["KAWANA",2050,700],
+    ["ALLENSTOWN",250,1660],
+    ["NORTH ROCKHAMPTON",610,250]
+  ]) {
+    const point=screenPoint(x,y);
+    map.fillText(text,point.x,point.y);
+  }
+
+  const playerPoint=screenPoint(player.x,player.y);
+  map.save();
+  map.translate(playerPoint.x,playerPoint.y);
+  map.rotate(player.angle+rotation);
+  map.fillStyle="#d84e3e";
+  map.strokeStyle="#fff";
+  map.lineWidth=3;
+  map.beginPath();map.moveTo(0,-12);map.lineTo(8,9);map.lineTo(0,5);map.lineTo(-8,9);map.closePath();
+  map.fill();map.stroke();
+  map.restore();
+
+  map.fillStyle="#38523e";
+  map.font="900 16px Arial";
+  map.fillText("N",width-41,50);
+  map.strokeStyle="#38523e";map.lineWidth=3;
+  map.beginPath();map.moveTo(width-57,89);map.lineTo(width-41,61);map.stroke();
+  map.beginPath();map.moveTo(width-41,59);map.lineTo(width-51,65);map.lineTo(width-37,68);map.closePath();map.fill();
+}
+
+function setMapOpen(open) {
+  mapOpen=open;
+  const overlay=document.getElementById("mapOverlay");
+  overlay.classList.toggle("open",open);
+  overlay.setAttribute("aria-hidden",String(!open));
+  if(open) drawWorldMap();
 }
 
 function loop(time) {
@@ -589,6 +765,16 @@ function loop(time) {
 
 window.addEventListener("resize",resize);
 window.addEventListener("keydown",e=>{
+  if(e.code==="KeyM"&&!e.repeat) {
+    e.preventDefault();
+    setMapOpen(!mapOpen);
+    return;
+  }
+  if(e.code==="Escape"&&mapOpen) {
+    e.preventDefault();
+    setMapOpen(false);
+    return;
+  }
   keys[e.code]=true;
   if(e.code==="KeyE") enterExit();
   if(e.code==="KeyQ") reloadWeapon();
@@ -607,6 +793,7 @@ document.getElementById("startButton").addEventListener("click",()=>{
   running=true;
   showToast("WELCOME TO ROCKY");
 });
+document.getElementById("closeMap").addEventListener("click",()=>setMapOpen(false));
 
 document.getElementById("mobileAction").addEventListener("touchstart",e=>{e.preventDefault();enterExit();});
 document.getElementById("mobileShoot").addEventListener("touchstart",e=>{e.preventDefault();mouse.down=true;shoot();});
