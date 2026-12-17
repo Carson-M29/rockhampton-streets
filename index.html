@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rocky Streets — Open World</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><rect width=%22100%22 height=%22100%22 rx=%2220%22 fill=%22%23111713%22/><text x=%2250%22 y=%2270%22 font-size=%2265%22 text-anchor=%22middle%22 fill=%22%23ffd166%22>R</text></svg>" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="vignette"></div>
+  <div id="hud">
+    <div class="hud-top">
+      <div class="location">
+        <div id="district">CENTRAL ROCKHAMPTON</div>
+        <div class="street-row"><span id="street">Quay Street</span><span id="clock">12:00</span></div>
+      </div>
+      <div class="stats">
+        <div class="money">$<span id="money">1250</span></div>
+        <div id="wanted" aria-label="Wanted level">☆☆☆☆☆</div>
+      </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="status-bars">
+        <div class="bar"><div id="healthBar" class="health"></div></div>
+        <div class="bar armor-bar"><div id="armorBar" class="armor"></div></div>
+      </div>
+      <div class="weapon">
+        <span id="weaponIcon">◉</span>
+        <span id="ammo">12 / 48</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="mission" class="mission">
+    <div class="mission-kicker">ACTIVE JOB</div>
+    <div id="missionTitle">Riverfront Run</div>
+    <div id="missionText">Steal a vehicle and reach the marked garage.</div>
+  </div>
+
+  <div id="prompt"></div>
+  <div id="toast"></div>
+  <div id="minimap">
+    <canvas id="map" width="180" height="180"></canvas>
+    <div class="minimap-mask"></div>
+  </div>
+
+  <div id="startScreen">
+    <div class="start-card">
+      <div class="eyebrow">QUEENSLAND • AUSTRALIA</div>
+      <h1>ROCKY<br><em>STREETS</em></h1>
+      <p>An original open-world sandbox</p>
+      <button id="startButton">ENTER ROCKHAMPTON</button>
+      <div class="controls">
+        <span><kbd>WASD</kbd> Move</span>
+        <span><kbd>E</kbd> Enter / exit</span>
+        <span><kbd>Click</kbd> Shoot</span>
+        <span><kbd>Q</kbd> Reload</span>
+        <span><kbd>R</kbd> Restart mission</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="mobileControls">
+    <div id="joystick"><div id="stick"></div></div>
+    <button id="mobileAction">E</button>
+    <button id="mobileShoot">●</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
